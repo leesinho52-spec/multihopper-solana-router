@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.*
+*.log
+.pytest_cache/
+.DS_Store
+Thumbs.db

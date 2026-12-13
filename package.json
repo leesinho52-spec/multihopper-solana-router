@@ -1,0 +1,32 @@
+{
+  "name": "multihopper-solana-agent-router",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Autonomous MultiHopper Solana routing plugin, multi-hop split optimizer, and MCP server compatible with solana-agent-kit v2",
+  "homepage": "https://leesinho52-spec.github.io/lee-sinho-demos/multihopper-demo/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/leesinho52-spec/multihopper-solana-router.git"
+  },
+  "author": "Lee Sinho",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "tsx --test test/multihopper.test.ts",
+    "demo": "tsx src/demo.ts",
+    "bench": "tsx scripts/benchmark.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.24.0",
+    "@solana/web3.js": "^1.98.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  },
+  "license": "MIT"
+}
