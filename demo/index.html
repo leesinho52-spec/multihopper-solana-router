@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MultiHopper Solana Route Simulator | solana-agent-kit v2 + MCP</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --surface: #0e1523;
+      --surface-2: #141e31;
+      --border: #22314d;
+      --border-soft: rgba(148, 163, 184, 0.16);
+      --text: #e6eefb;
+      --muted: #93a6c4;
+      --mint: #14f195;
+      --mint-dim: rgba(20, 241, 149, 0.14);
+      --purple: #9945ff;
+      --purple-dim: rgba(153, 69, 255, 0.16);
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.15);
+      --red: #f87171;
+      --red-dim: rgba(248, 113, 113, 0.14);
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background:
+        radial-gradient(900px 420px at 8% -10%, rgba(153, 69, 255, 0.16), transparent 60%),
+        radial-gradient(800px 380px at 92% -10%, rgba(20, 241, 149, 0.11), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 18px 40px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 20px;
+      background: rgba(14, 21, 35, 0.92);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--purple), var(--mint));
+      display: grid;
+      place-items: center;
+      color: #061018;
+      font-weight: 800;
+      font-family: var(--mono);
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--mono);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .pill.pass { color: var(--mint); border-color: rgba(20, 241, 149, 0.35); background: var(--mint-dim); }
+    .pill.warn { color: var(--amber); border-color: rgba(245, 158, 11, 0.35); background: var(--amber-dim); }
+    .pill.fail { color: var(--red); border-color: rgba(248, 113, 113, 0.35); background: var(--red-dim); }
+    .pill.net-main { color: #d8b4fe; border-color: rgba(153, 69, 255, 0.45); background: var(--purple-dim); }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover { border-color: var(--cyan); background: #1a2740; }
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #14f195, #00c48c);
+      color: #05130f;
+      border-color: transparent;
+      font-weight: 700;
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #2ef8a4, #0fd39b);
+      border-color: transparent;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 350px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: rgba(14, 21, 35, 0.92);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .card + .card { margin-top: 16px; }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #cbd8ee;
+    }
+
+    .card-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .field { margin-bottom: 14px; }
+    .field:last-child { margin-bottom: 0; }
+
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .field label span.val {
+      color: var(--text);
+      font-family: var(--mono);
+    }
+
+    .pair-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-family: var(--mono);
+      outline: none;
+    }
+
+    select:focus, input[type="number"]:focus {
+      border-color: var(--mint);
+    }
+
+    .swap-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--mint);
+      font-family: var(--mono);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .swap-btn:hover { border-color: var(--mint); }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--mint);
+      cursor: pointer;
+    }
+
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .chip {
+      padding: 5px 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 11px;
+      font-family: var(--mono);
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .chip.active, .chip:hover {
+      color: var(--text);
+      border-color: var(--mint);
+      background: var(--mint-dim);
+    }
+
+    .seg-group {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .seg-group.three { grid-template-columns: repeat(3, 1fr); }
+
+    .seg-btn {
+      padding: 8px 6px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .seg-btn.active {
+      color: var(--text);
+      border-color: var(--purple);
+      background: var(--purple-dim);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 720px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .kpi {
+      background: rgba(14, 21, 35, 0.92);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+    }
+
+    .kpi .k-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .kpi .k-val {
+      margin-top: 5px;
+      font-size: 21px;
+      font-weight: 800;
+      font-family: var(--mono);
+      letter-spacing: -0.02em;
+    }
+
+    .kpi .k-sub {
+      margin-top: 3px;
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .k-mint { color: var(--mint); }
+    .k-cyan { color: var(--cyan); }
+    .k-purple { color: #c084fc; }
+    .k-amber { color: var(--amber); }
+
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: #090f1b;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .svg-wrap svg {
+      width: 100%;
+      min-width: 640px;
+      height: auto;
+      display: block;
+    }
+
+    .split-bar {
+      display: flex;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin: 12px 0 10px;
+    }
+
+    .split-seg {
+      height: 100%;
+      transition: width 0.25s ease;
+    }
+
+    .leg-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .leg-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 7px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 820px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+
+    th, td {
+      padding: 9px 8px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    td.num, th.num { text-align: right; }
+
+    tr.highlight {
+      background: rgba(20, 241, 149, 0.07);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+
+    .badge-pass { background: var(--mint-dim); color: var(--mint); }
+    .badge-fail { background: var(--red-dim); color: var(--red); }
+
+    .ledger-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 7px 0;
+      border-bottom: 1px dashed var(--border-soft);
+      font-size: 12px;
+    }
+
+    .ledger-row:last-child {
+      border-bottom: none;
+      padding-top: 10px;
+      margin-top: 4px;
+      border-top: 1px solid var(--border);
+      font-weight: 700;
+      color: var(--mint);
+    }
+
+    .ledger-row code {
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .tab-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .tab-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 11px;
+      font-family: var(--mono);
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      color: var(--mint);
+      border-color: rgba(20, 241, 149, 0.45);
+      background: var(--mint-dim);
+    }
+
+    pre.code-box {
+      margin: 0;
+      padding: 13px;
+      border-radius: 10px;
+      background: #060a12;
+      border: 1px solid var(--border-soft);
+      color: #cfe4ff;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      overflow-x: auto;
+      max-height: 290px;
+    }
+
+    .trace-box {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #060a12;
+      border: 1px solid var(--border-soft);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      min-height: 126px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .trace-line {
+      padding: 2px 0;
+      color: #b7cae6;
+    }
+
+    .trace-line .tag { color: var(--mint); font-weight: 700; }
+    .trace-line .tag-p { color: #c084fc; font-weight: 700; }
+    .trace-line .tag-w { color: var(--amber); font-weight: 700; }
+
+    .footer-note {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-mark">MH</div>
+        <div>
+          <h1>MultiHopper Solana Route Simulator</h1>
+          <p>Deterministic 3-Hop Split Engine, TRM Budget Controller, and MCP Tool Inspector for solana-agent-kit v2</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="networkPill" class="pill">DEVNET (mh_test_)</span>
+        <span id="guardPill" class="pill pass">GUARD PASS</span>
+        <button id="resetBtn" class="btn" type="button">Reset</button>
+        <button id="simBtn" class="btn btn-primary" type="button">Simulate 2-Phase Broadcast</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="card" aria-label="Route Configuration">
+        <div class="card-header">
+          <h2 class="card-title">Route Controls</h2>
+          <span class="card-sub">10,000 bps invariant</span>
+        </div>
+
+        <div class="field">
+          <label>Token Pair (Solana Mainnet Mints)</label>
+          <div class="pair-row">
+            <select id="inputToken" aria-label="Input token">
+              <option value="BONK" selected>BONK</option>
+              <option value="SOL">SOL</option>
+              <option value="USDC">USDC</option>
+              <option value="JUP">JUP</option>
+              <option value="mSOL">mSOL</option>
+            </select>
+            <button id="swapTokensBtn" class="swap-btn" type="button" title="Swap tokens">&lt;-&gt;</button>
+            <select id="outputToken" aria-label="Output token">
+              <option value="mSOL" selected>mSOL</option>
+              <option value="SOL">SOL</option>
+              <option value="USDC">USDC</option>
+              <option value="JUP">JUP</option>
+              <option value="BONK">BONK</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="amountUsd">Order Size (USD, Policy Cap $10,000) <span id="amountVal" class="val">$3,500</span></label>
+          <input id="amountUsd" type="range" min="100" max="10000" step="100" value="3500" />
+          <div class="preset-row">
+            <button class="chip" data-amt="500" type="button">$500</button>
+            <button class="chip active" data-amt="3500" type="button">$3,500</button>
+            <button class="chip" data-amt="6000" type="button">$6,000</button>
+            <button class="chip" data-amt="9000" type="button">$9,000</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Routing Strategy</label>
+          <div class="seg-group three" id="strategyGroup">
+            <button class="seg-btn active" data-strategy="split_3hop" type="button">3-Hop Split</button>
+            <button class="seg-btn" data-strategy="bridge_2hop" type="button">2-Hop Bridge</button>
+            <button class="seg-btn" data-strategy="direct_1hop" type="button">Direct 1-Hop</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Target Network &amp; TRM Screening</label>
+          <div class="seg-group" id="networkGroup">
+            <button class="seg-btn active" data-network="devnet" type="button">Devnet (0 SOL TRM)</button>
+            <button class="seg-btn" data-network="mainnet" type="button">Mainnet (0.002/wallet)</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="hopsSlider">MultiHopper Privacy Hops (1..64) <span id="hopsVal" class="val">4 hops</span></label>
+          <input id="hopsSlider" type="range" min="1" max="12" step="1" value="4" />
+        </div>
+
+        <div class="field">
+          <label for="slippageSlider">Slippage Guard Ceiling (bps) <span id="slippageVal" class="val">100 bps</span></label>
+          <input id="slippageSlider" type="range" min="10" max="100" step="5" value="100" />
+        </div>
+
+        <div class="field">
+          <label>Estimated Route Duration (TRM Re-Screen Check)</label>
+          <div class="seg-group" id="durationGroup">
+            <button class="seg-btn active" data-hours="0.5" type="button">Fast (0.5h)</button>
+            <button class="seg-btn" data-hours="8" type="button">Delayed (8h, 2x TRM)</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Multi-Destination Payout Split</label>
+          <div class="seg-group three" id="destGroup">
+            <button class="seg-btn active" data-dest="1" type="button">1 Wallet</button>
+            <button class="seg-btn" data-dest="2" type="button">70 / 30</button>
+            <button class="seg-btn" data-dest="3" type="button">50 / 30 / 20</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="k-label">Selected Slippage</div>
+            <div id="kpiSlippage" class="k-val k-mint">0.00 bps</div>
+            <div id="kpiGuardSub" class="k-sub">Guard ceiling: 100 bps</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Saved vs Direct</div>
+            <div id="kpiSavedBps" class="k-val k-cyan">0.00 bps</div>
+            <div id="kpiSavedPct" class="k-sub">0.0% lower impact</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Net Output (USD)</div>
+            <div id="kpiOutputUsd" class="k-val">$0.00</div>
+            <div id="kpiUsdSaved" class="k-sub">+$0.00 vs Direct</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">SOL Budget (TRM + Fee)</div>
+            <div id="kpiSolBudget" class="k-val k-purple">0.000292 SOL</div>
+            <div id="kpiWallets" class="k-sub">6 screened wallets</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Multi-Hop Route Topology &amp; Split Allocation</h2>
+            <span id="routeSummaryBadge" class="card-sub">3 active legs | 10,000 bps</span>
+          </div>
+          <div class="svg-wrap" id="svgContainer" aria-label="Route hop topology diagram"></div>
+          <div class="split-bar" id="splitBar"></div>
+          <div class="leg-list" id="legList"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Strategy Comparison</h2>
+              <span class="card-sub">Shared-edge AMM math</span>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Strategy</th>
+                  <th class="num">Impact</th>
+                  <th class="num">LP Fee</th>
+                  <th class="num">Total</th>
+                  <th class="num">Guard</th>
+                </tr>
+              </thead>
+              <tbody id="strategyTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Fee &amp; TRM Compliance Budget</h2>
+              <span id="trmFormulaSub" class="card-sub">src + hops + dests</span>
+            </div>
+            <div id="feeLedger"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">MCP Tool JSON Call Preview &amp; 2-Phase Execution Trace</h2>
+            <button id="copyJsonBtn" class="btn" type="button">Copy MCP JSON</button>
+          </div>
+          <div class="tab-row" id="mcpTabs">
+            <button class="tab-btn active" data-tool="MULTIHOPPER_PLAN_OPTIMAL_ROUTE" type="button">MULTIHOPPER_PLAN_OPTIMAL_ROUTE</button>
+            <button class="tab-btn" data-tool="MULTIHOPPER_ESTIMATE_ROUTE" type="button">MULTIHOPPER_ESTIMATE_ROUTE</button>
+            <button class="tab-btn" data-tool="MULTIHOPPER_EXECUTE_ROUTE" type="button">MULTIHOPPER_EXECUTE_ROUTE</button>
+          </div>
+          <pre id="mcpPreview" class="code-box"></pre>
+          <div id="traceBox" class="trace-box">
+            <div class="trace-line"><span class="tag">[ready]</span> Click "Simulate 2-Phase Broadcast" to preview deterministic guard checks, keeperFundingTx confirmation, and routeInit sequencing.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <p class="footer-note">
+      Self-contained zero-CDN simulator matching src/optimizer.ts, src/guards.ts, and src/plugin.ts. All mainnet examples use dryRun: true by default and placeholder addresses.
+    </p>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const TOKENS = {
+        SOL: { symbol: "SOL", name: "Wrapped SOL", mint: "So11111111111111111111111111111111111111112", decimals: 9, price: 168.0 },
+        USDC: { symbol: "USDC", name: "USD Coin", mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", decimals: 6, price: 1.0 },
+        JUP: { symbol: "JUP", name: "Jupiter", mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", decimals: 6, price: 0.92 },
+        BONK: { symbol: "BONK", name: "Bonk", mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", decimals: 5, price: 0.000024 },
+        mSOL: { symbol: "mSOL", name: "Marinade Staked SOL", mint: "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So", decimals: 9, price: 206.0 }
+      };
+
+      const TOKEN_LIST = ["SOL", "USDC", "JUP", "BONK", "mSOL"];
+
+      const POOLS = [
+        { tokenA: "SOL", tokenB: "USDC", venue: "Orca Whirlpool CLMM", activeDepthUsd: 3200000, feeBps: 4 },
+        { tokenA: "SOL", tokenB: "mSOL", venue: "Meteora DLMM LST", activeDepthUsd: 2400000, feeBps: 2 },
+        { tokenA: "USDC", tokenB: "JUP", venue: "Raydium CLMM", activeDepthUsd: 1200000, feeBps: 10 },
+        { tokenA: "SOL", tokenB: "BONK", venue: "Raydium AMM v4", activeDepthUsd: 1100000, feeBps: 15 },
+        { tokenA: "SOL", tokenB: "JUP", venue: "Meteora DLMM", activeDepthUsd: 950000, feeBps: 12 },
+        { tokenA: "USDC", tokenB: "BONK", venue: "Orca Whirlpool CLMM", activeDepthUsd: 650000, feeBps: 18 },
+        { tokenA: "USDC", tokenB: "mSOL", venue: "Orca Whirlpool CLMM", activeDepthUsd: 580000, feeBps: 10 },
+        { tokenA: "JUP", tokenB: "mSOL", venue: "Raydium CLMM", activeDepthUsd: 220000, feeBps: 25 },
+        { tokenA: "JUP", tokenB: "BONK", venue: "Meteora DLMM", activeDepthUsd: 165000, feeBps: 25 },
+        { tokenA: "BONK", tokenB: "mSOL", venue: "Raydium AMM v4", activeDepthUsd: 140000, feeBps: 30 }
+      ];
+
+      const LEG_COLORS = ["#14f195", "#9945ff", "#38bdf8"];
+
+      const DEMO_WALLETS = [
+        "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+        "9n4nbM75f5Ui33ZbPYXn59EwSgE8CGsHtAeTH5YFeJ9E",
+        "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R"
+      ];
+
+      const state = {
+        inputToken: "BONK",
+        outputToken: "mSOL",
+        amountUsd: 3500,
+        strategy: "split_3hop",
+        network: "devnet",
+        hops: 4,
+        maxSlippageBps: 100,
+        durationHours: 0.5,
+        destPreset: 1,
+        activeTool: "MULTIHOPPER_PLAN_OPTIMAL_ROUTE"
+      };
+
+      const poolMap = new Map();
+      for (const p of POOLS) {
+        poolMap.set(edgeKey(p.tokenA, p.tokenB), p);
+      }
+
+      function edgeKey(a, b) {
+        return a < b ? a + ":" + b : b + ":" + a;
+      }
+
+      function roundNum(n, digits) {
+        const f = Math.pow(10, digits);
+        return Math.round(n * f) / f;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function evaluateSplit(strategy, paths, shares, amountUsd, maxSlippageBps) {
+        const edgeLoad = new Map();
+        for (let i = 0; i < paths.length; i++) {
+          const share = shares[i];
+          if (share <= 0) continue;
+          const legUsd = (amountUsd * share) / 10000;
+          const path = paths[i];
+          for (let h = 0; h < path.length - 1; h++) {
+            const k = edgeKey(path[h], path[h + 1]);
+            edgeLoad.set(k, (edgeLoad.get(k) || 0) + legUsd);
+          }
+        }
+
+        const legs = [];
+        let weightedImpact = 0;
+        let weightedLp = 0;
+        let legIdx = 0;
+
+        for (let i = 0; i < paths.length; i++) {
+          const share = shares[i];
+          if (share <= 0) continue;
+          const path = paths[i];
+          const legUsd = (amountUsd * share) / 10000;
+          const venues = [];
+          let impactFactor = 1;
+          let retentionFactor = 1;
+          let lpSum = 0;
+
+          for (let h = 0; h < path.length - 1; h++) {
+            const k = edgeKey(path[h], path[h + 1]);
+            const pool = poolMap.get(k);
+            venues.push(pool.venue);
+            const load = edgeLoad.get(k) || legUsd;
+            const hopImpact = load / (pool.activeDepthUsd + load);
+            const hopFee = pool.feeBps / 10000;
+            impactFactor *= 1 - hopImpact;
+            retentionFactor *= (1 - hopImpact) * (1 - hopFee);
+            lpSum += pool.feeBps;
+          }
+
+          const priceImpactBps = (1 - impactFactor) * 10000;
+          const effectiveCostBps = (1 - retentionFactor) * 10000;
+          weightedImpact += (share / 10000) * priceImpactBps;
+          weightedLp += (share / 10000) * lpSum;
+
+          legs.push({
+            legIndex: legIdx++,
+            path: path,
+            venues: venues,
+            hopCount: path.length - 1,
+            shareBps: share,
+            allocatedUsd: roundNum(legUsd, 2),
+            priceImpactBps: roundNum(priceImpactBps, 2),
+            lpFeeBps: roundNum(lpSum, 2),
+            effectiveCostBps: roundNum(effectiveCostBps, 2)
+          });
+        }
+
+        const effectiveSlippageBps = legs.reduce(function (sum, leg) {
+          return sum + (leg.shareBps / 10000) * leg.effectiveCostBps;
+        }, 0);
+
+        return {
+          strategy: strategy,
+          legs: legs,
+          totalShareBps: shares.reduce(function (a, b) { return a + b; }, 0),
+          weightedPriceImpactBps: roundNum(weightedImpact, 2),
+          weightedLpFeeBps: roundNum(weightedLp, 2),
+          effectiveSlippageBps: roundNum(effectiveSlippageBps, 2),
+          estimatedOutputUsd: roundNum(amountUsd * (1 - effectiveSlippageBps / 10000), 2),
+          withinSlippageGuard: effectiveSlippageBps <= maxSlippageBps
+        };
+      }
+
+      function optimizeRoute(inputSym, outputSym, amountUsd, maxSlippageBps) {
+        const bridges = TOKEN_LIST.filter(function (s) { return s !== inputSym && s !== outputSym; });
+        const directPath = [inputSym, outputSym];
+        const twoHopPaths = bridges.map(function (b) { return [inputSym, b, outputSym]; });
+        const threeHopPaths = [];
+        for (const b1 of bridges) {
+          for (const b2 of bridges) {
+            if (b1 !== b2) threeHopPaths.push([inputSym, b1, b2, outputSym]);
+          }
+        }
+
+        const direct = evaluateSplit("direct_1hop", [directPath], [10000], amountUsd, maxSlippageBps);
+
+        const rankedTwo = twoHopPaths
+          .map(function (p) { return { path: p, res: evaluateSplit("bridge_2hop", [p], [10000], amountUsd, maxSlippageBps) }; })
+          .sort(function (a, b) { return a.res.effectiveSlippageBps - b.res.effectiveSlippageBps; });
+
+        const rankedThree = threeHopPaths
+          .map(function (p) { return { path: p, res: evaluateSplit("split_3hop", [p], [10000], amountUsd, maxSlippageBps) }; })
+          .sort(function (a, b) { return a.res.effectiveSlippageBps - b.res.effectiveSlippageBps; });
+
+        const legPoolA = [
+          rankedTwo[0].path,
+          rankedTwo[1].path,
+          direct.effectiveSlippageBps <= rankedThree[0].res.effectiveSlippageBps ? directPath : rankedThree[0].path
+        ];
+        const legPoolB = [directPath, rankedTwo[0].path, rankedThree[0].path];
+
+        let bestSplit = evaluateSplit("split_3hop", legPoolA, [5000, 3000, 2000], amountUsd, maxSlippageBps);
+
+        [legPoolA, legPoolB].forEach(function (triad) {
+          let bestW0 = 5000;
+          let bestW1 = 3000;
+          for (let w0 = 0; w0 <= 10000; w0 += 500) {
+            for (let w1 = 0; w1 <= 10000 - w0; w1 += 500) {
+              const w2 = 10000 - w0 - w1;
+              const cand = evaluateSplit("split_3hop", triad, [w0, w1, w2], amountUsd, maxSlippageBps);
+              if (cand.effectiveSlippageBps < bestSplit.effectiveSlippageBps) {
+                bestSplit = cand;
+                bestW0 = w0;
+                bestW1 = w1;
+              }
+            }
+          }
+          const minW0 = Math.max(0, bestW0 - 400);
+          const maxW0 = Math.min(10000, bestW0 + 400);
+          const minW1 = Math.max(0, bestW1 - 400);
+          const maxW1 = Math.min(10000, bestW1 + 400);
+          for (let w0 = minW0; w0 <= maxW0; w0 += 100) {
+            for (let w1 = minW1; w1 <= Math.min(maxW1, 10000 - w0); w1 += 100) {
+              const w2 = 10000 - w0 - w1;
+              const cand = evaluateSplit("split_3hop", triad, [w0, w1, w2], amountUsd, maxSlippageBps);
+              if (cand.effectiveSlippageBps < bestSplit.effectiveSlippageBps) {
+                bestSplit = cand;
+              }
+            }
+          }
+        });
+
+        return {
+          direct: direct,
+          twoHop: rankedTwo[0].res,
+          threeHopSplit: bestSplit
+        };
+      }
+
+      function computeTrmBudget(network, hops, destinationCount, durationHours) {
+        const flatFeeLamports = 42000;
+        const txBufferLamports = 250000;
+        const trmPerWallet = network === "mainnet" ? 2000000 : 0;
+        const baseScreened = 1 + hops + destinationCount;
+        const doubleScreen = durationHours > 6;
+        const screenedWallets = doubleScreen ? baseScreened + destinationCount : baseScreened;
+        const trmScreeningLamports = screenedWallets * trmPerWallet;
+        const totalLamports = flatFeeLamports + trmScreeningLamports + txBufferLamports;
+        return {
+          screenedWallets: screenedWallets,
+          doubleScreenLikely: doubleScreen,
+          flatFeeLamports: flatFeeLamports,
+          trmScreeningLamports: trmScreeningLamports,
+          txBufferLamports: txBufferLamports,
+          totalLamports: totalLamports,
+          totalSol: (totalLamports / 1000000000).toFixed(6)
+        };
+      }
+
+      function getDestinationPayload(preset) {
+        if (preset === 2) {
+          return [
+            { wallet: DEMO_WALLETS[0], shareBps: 7000 },
+            { wallet: DEMO_WALLETS[1], shareBps: 3000 }
+          ];
+        }
+        if (preset === 3) {
+          return [
+            { wallet: DEMO_WALLETS[0], shareBps: 5000 },
+            { wallet: DEMO_WALLETS[1], shareBps: 3000 },
+            { wallet: DEMO_WALLETS[2], shareBps: 2000 }
+          ];
+        }
+        return null;
+      }
+
+      function renderTopologySvg(activeStrategy) {
+        const legs = activeStrategy.legs;
+        const width = 760;
+        const rowH = 74;
+        const height = Math.max(150, legs.length * rowH + 46);
+        const startX = 68;
+        const endX = 692;
+        const midY = Math.round(height / 2);
+
+        let svg = '<svg viewBox="0 0 ' + width + ' ' + height + '" xmlns="http://www.w3.org/2000/svg">';
+        svg += '<defs>';
+        svg += '<linearGradient id="srcGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9945ff"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient>';
+        svg += '<linearGradient id="dstGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#14f195"/><stop offset="100%" stop-color="#0ea5e9"/></linearGradient>';
+        svg += '</defs>';
+
+        legs.forEach(function (leg, idx) {
+          const color = LEG_COLORS[idx % LEG_COLORS.length];
+          const y = 44 + idx * rowH;
+          const hops = leg.path.slice(1, -1);
+          const points = [{ x: startX + 34, y: midY }];
+
+          if (hops.length === 0) {
+            points.push({ x: (startX + endX) / 2, y: y });
+          } else {
+            const span = endX - startX - 140;
+            hops.forEach(function (_hop, hIdx) {
+              const x = startX + 70 + ((hIdx + 1) / (hops.length + 1)) * span;
+              points.push({ x: Math.round(x), y: y });
+            });
+          }
+          points.push({ x: endX - 34, y: midY });
+
+          let d = "M " + points[0].x + " " + points[0].y;
+          for (let p = 1; p < points.length; p++) {
+            const prev = points[p - 1];
+            const curr = points[p];
+            const cx = Math.round((prev.x + curr.x) / 2);
+            d += " C " + cx + " " + prev.y + ", " + cx + " " + curr.y + ", " + curr.x + " " + curr.y;
+          }
+
+          const strokeW = Math.max(2, Math.round((leg.shareBps / 10000) * 6) + 1.5);
+          svg += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-opacity="0.82" stroke-width="' + strokeW + '" />';
+
+          const pctLabel = (leg.shareBps / 100).toFixed(0) + "% (" + leg.effectiveCostBps.toFixed(1) + " bps)";
+          svg += '<rect x="132" y="' + (y - 24) + '" width="136" height="20" rx="6" fill="#101a2e" stroke="' + color + '" stroke-opacity="0.6" />';
+          svg += '<text x="200" y="' + (y - 10) + '" fill="' + color + '" font-size="10.5" font-family="monospace" font-weight="700" text-anchor="middle">' + escapeHtml(pctLabel) + '</text>';
+
+          if (hops.length === 0) {
+            const mx = Math.round((startX + endX) / 2);
+            svg += '<rect x="' + (mx - 64) + '" y="' + (y - 14) + '" width="128" height="28" rx="8" fill="#152238" stroke="' + color + '" />';
+            svg += '<text x="' + mx + '" y="' + (y + 4) + '" fill="#e6eefb" font-size="11" font-family="monospace" text-anchor="middle">' + escapeHtml(leg.venues[0]) + '</text>';
+          } else {
+            hops.forEach(function (hopSym, hIdx) {
+              const pt = points[hIdx + 1];
+              svg += '<rect x="' + (pt.x - 42) + '" y="' + (pt.y - 16) + '" width="84" height="32" rx="9" fill="#152238" stroke="' + color + '" stroke-width="1.5" />';
+              svg += '<text x="' + pt.x + '" y="' + (pt.y - 1) + '" fill="#e6eefb" font-size="12" font-family="monospace" font-weight="700" text-anchor="middle">' + escapeHtml(hopSym) + '</text>';
+              svg += '<text x="' + pt.x + '" y="' + (pt.y + 11) + '" fill="#93a6c4" font-size="8.5" font-family="monospace" text-anchor="middle">Hop ' + (hIdx + 1) + '</text>';
+            });
+          }
+        });
+
+        svg += '<circle cx="' + startX + '" cy="' + midY + '" r="34" fill="url(#srcGrad)" />';
+        svg += '<text x="' + startX + '" y="' + (midY + 4) + '" fill="#071019" font-size="13" font-family="monospace" font-weight="800" text-anchor="middle">' + escapeHtml(state.inputToken) + '</text>';
+
+        svg += '<circle cx="' + endX + '" cy="' + midY + '" r="34" fill="url(#dstGrad)" />';
+        svg += '<text x="' + endX + '" y="' + (midY + 4) + '" fill="#071019" font-size="13" font-family="monospace" font-weight="800" text-anchor="middle">' + escapeHtml(state.outputToken) + '</text>';
+
+        svg += '</svg>';
+        return svg;
+      }
+
+      function buildMcpPayload(plan, trm) {
+        const src = TOKENS[state.inputToken];
+        const rawTokens = state.amountUsd / src.price;
+        const amountRaw = String(Math.max(1, Math.round(rawTokens * Math.pow(10, src.decimals))));
+        const amountTokens = rawTokens >= 1000 ? rawTokens.toFixed(2) : rawTokens.toFixed(Math.min(6, src.decimals));
+        const dests = getDestinationPayload(state.destPreset);
+
+        if (state.activeTool === "MULTIHOPPER_PLAN_OPTIMAL_ROUTE") {
+          return {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: {
+              name: "MULTIHOPPER_PLAN_OPTIMAL_ROUTE",
+              arguments: {
+                inputToken: state.inputToken,
+                outputToken: state.outputToken,
+                amountUsd: state.amountUsd,
+                maxSlippageBps: state.maxSlippageBps
+              }
+            }
+          };
+        }
+
+        if (state.activeTool === "MULTIHOPPER_ESTIMATE_ROUTE") {
+          return {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: {
+              name: "MULTIHOPPER_ESTIMATE_ROUTE",
+              arguments: {
+                tokenMint: src.mint,
+                amountRaw: amountRaw,
+                tokenDecimals: src.decimals,
+                hops: state.hops,
+                destinationCount: state.destPreset,
+                estimatedDurationHours: state.durationHours,
+                network: state.network
+              }
+            }
+          };
+        }
+
+        const execArgs = {
+          tokenMint: src.mint,
+          amountRaw: amountRaw,
+          amountTokens: amountTokens,
+          tokenDecimals: src.decimals,
+          tokenSymbol: src.symbol,
+          hops: state.hops,
+          slippageBps: Math.min(state.maxSlippageBps, Math.ceil(plan.threeHopSplit.effectiveSlippageBps)),
+          dryRun: true,
+          network: state.network
+        };
+        if (dests) {
+          execArgs.destinations = dests;
+        } else {
+          execArgs.recipientWallet = DEMO_WALLETS[0];
+        }
+
+        return {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: {
+            name: "MULTIHOPPER_EXECUTE_ROUTE",
+            arguments: execArgs
+          },
+          _clientPreflight: {
+            requiredSol: trm.totalSol,
+            screenedWallets: trm.screenedWallets,
+            recommendedSplitBps: plan.threeHopSplit.legs.map(function (l) { return l.shareBps; })
+          }
+        };
+      }
+
+      function render() {
+        const plan = optimizeRoute(state.inputToken, state.outputToken, state.amountUsd, state.maxSlippageBps);
+        const active =
+          state.strategy === "direct_1hop"
+            ? plan.direct
+            : state.strategy === "bridge_2hop"
+              ? plan.twoHop
+              : plan.threeHopSplit;
+        const trm = computeTrmBudget(state.network, state.hops, state.destPreset, state.durationHours);
+
+        const savedBps = Math.max(0, roundNum(plan.direct.effectiveSlippageBps - active.effectiveSlippageBps, 2));
+        const savedPct = plan.direct.effectiveSlippageBps > 0
+          ? roundNum(((plan.direct.effectiveSlippageBps - active.effectiveSlippageBps) / plan.direct.effectiveSlippageBps) * 100, 1)
+          : 0;
+        const usdSaved = Math.max(0, roundNum(active.estimatedOutputUsd - plan.direct.estimatedOutputUsd, 2));
+
+        document.getElementById("amountVal").textContent = "$" + state.amountUsd.toLocaleString("en-US");
+        document.getElementById("hopsVal").textContent = state.hops + (state.hops === 1 ? " hop" : " hops");
+        document.getElementById("slippageVal").textContent = state.maxSlippageBps + " bps";
+
+        const netPill = document.getElementById("networkPill");
+        netPill.textContent = state.network === "mainnet" ? "MAINNET (mh_live_)" : "DEVNET (mh_test_)";
+        netPill.className = state.network === "mainnet" ? "pill net-main" : "pill";
+
+        const guardPill = document.getElementById("guardPill");
+        if (active.withinSlippageGuard && !plan.direct.withinSlippageGuard) {
+          guardPill.textContent = "GUARD RESCUED (DIRECT BLOCKED)";
+          guardPill.className = "pill pass";
+        } else if (active.withinSlippageGuard) {
+          guardPill.textContent = "GUARD PASS (<= " + state.maxSlippageBps + " bps)";
+          guardPill.className = "pill pass";
+        } else {
+          guardPill.textContent = "GUARD BLOCK (> " + state.maxSlippageBps + " bps)";
+          guardPill.className = "pill fail";
+        }
+
+        document.getElementById("kpiSlippage").textContent = active.effectiveSlippageBps.toFixed(2) + " bps";
+        document.getElementById("kpiSlippage").className = "k-val " + (active.withinSlippageGuard ? "k-mint" : "k-amber");
+        document.getElementById("kpiGuardSub").textContent = "Ceiling: " + state.maxSlippageBps + " bps | Impact: " + active.weightedPriceImpactBps.toFixed(2);
+
+        document.getElementById("kpiSavedBps").textContent = "-" + savedBps.toFixed(2) + " bps";
+        document.getElementById("kpiSavedPct").textContent = savedPct.toFixed(1) + "% vs Direct 1-Hop";
+
+        document.getElementById("kpiOutputUsd").textContent = "$" + active.estimatedOutputUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById("kpiUsdSaved").textContent = "+$" + usdSaved.toFixed(2) + " vs Direct";
+
+        document.getElementById("kpiSolBudget").textContent = trm.totalSol + " SOL";
+        document.getElementById("kpiWallets").textContent = trm.screenedWallets + " wallets" + (trm.doubleScreenLikely ? " (2x >6h)" : "");
+
+        document.getElementById("routeSummaryBadge").textContent =
+          active.legs.length + " active leg" + (active.legs.length === 1 ? "" : "s") + " | " + active.totalShareBps + " bps";
+        document.getElementById("svgContainer").innerHTML = renderTopologySvg(active);
+
+        document.getElementById("splitBar").innerHTML = active.legs
+          .map(function (leg, i) {
+            const pct = (leg.shareBps / 100).toFixed(2);
+            return '<div class="split-seg" style="width:' + pct + '%;background:' + LEG_COLORS[i % LEG_COLORS.length] + '" title="Leg ' + (i + 1) + ': ' + pct + '%"></div>';
+          })
+          .join("");
+
+        document.getElementById("legList").innerHTML = active.legs
+          .map(function (leg, i) {
+            const color = LEG_COLORS[i % LEG_COLORS.length];
+            const pathText = leg.path.join(" -> ");
+            const venueText = leg.venues.join(" + ");
+            return (
+              '<div class="leg-row">' +
+                '<div><span class="dot" style="background:' + color + '"></span><strong>' + (leg.shareBps / 100).toFixed(0) + '%</strong> (' + leg.shareBps + ' bps) | ' + escapeHtml(pathText) + '</div>' +
+                '<div style="color:#93a6c4">' + escapeHtml(venueText) + ' | $' + leg.allocatedUsd.toLocaleString("en-US") + ' | ' + leg.effectiveCostBps.toFixed(2) + ' bps</div>' +
+              '</div>'
+            );
+          })
+          .join("");
+
+        const rows = [
+          { label: "Direct 1-Hop", data: plan.direct, key: "direct_1hop" },
+          { label: "2-Hop Bridge", data: plan.twoHop, key: "bridge_2hop" },
+          { label: "3-Hop Split (Optimal)", data: plan.threeHopSplit, key: "split_3hop" }
+        ];
+        document.getElementById("strategyTableBody").innerHTML = rows
+          .map(function (r) {
+            const hl = r.key === state.strategy ? ' class="highlight"' : "";
+            const badge = r.data.withinSlippageGuard
+              ? '<span class="badge badge-pass">PASS</span>'
+              : '<span class="badge badge-fail">BLOCK</span>';
+            return (
+              "<tr" + hl + ">" +
+                "<td>" + r.label + "</td>" +
+                '<td class="num">' + r.data.weightedPriceImpactBps.toFixed(2) + "</td>" +
+                '<td class="num">' + r.data.weightedLpFeeBps.toFixed(2) + "</td>" +
+                '<td class="num"><strong>' + r.data.effectiveSlippageBps.toFixed(2) + " bps</strong></td>" +
+                '<td class="num">' + badge + "</td>" +
+              "</tr>"
+            );
+          })
+          .join("");
+
+        const protocolFeeUsd = roundNum(state.amountUsd * 0.005, 2);
+        document.getElementById("trmFormulaSub").textContent =
+          "1 src + " + state.hops + " hops + " + state.destPreset + " dest" + (trm.doubleScreenLikely ? " + " + state.destPreset + " re-screen" : "");
+        document.getElementById("feeLedger").innerHTML =
+          '<div class="ledger-row"><span>Protocol Fee (Standard 50 bps)</span><code>$' + protocolFeeUsd.toFixed(2) + " (" + (state.amountUsd >= 5000 ? "pro" : "standard") + ")</code></div>" +
+          '<div class="ledger-row"><span>Flat Keeper Fee</span><code>' + trm.flatFeeLamports.toLocaleString("en-US") + " lamports</code></div>" +
+          '<div class="ledger-row"><span>TRM Screening (' + trm.screenedWallets + " wallets)</span><code>" + trm.trmScreeningLamports.toLocaleString("en-US") + " lamports</code></div>" +
+          '<div class="ledger-row"><span>Tx Base Fee Cushion</span><code>' + trm.txBufferLamports.toLocaleString("en-US") + " lamports</code></div>" +
+          '<div class="ledger-row"><span>Total SOL Pre-Check Required</span><code>' + trm.totalSol + " SOL</code></div>";
+
+        const mcpPayload = buildMcpPayload(plan, trm);
+        document.getElementById("mcpPreview").textContent = JSON.stringify(mcpPayload, null, 2);
+      }
+
+      function runExecutionSimulation() {
+        const plan = optimizeRoute(state.inputToken, state.outputToken, state.amountUsd, state.maxSlippageBps);
+        const active =
+          state.strategy === "direct_1hop"
+            ? plan.direct
+            : state.strategy === "bridge_2hop"
+              ? plan.twoHop
+              : plan.threeHopSplit;
+        const trm = computeTrmBudget(state.network, state.hops, state.destPreset, state.durationHours);
+        const box = document.getElementById("traceBox");
+        box.innerHTML = "";
+
+        const steps = [
+          { tag: "[guard]", cls: "tag", text: "network=" + state.network + " hops=" + state.hops + " destinations=" + state.destPreset + " shareSum=10000bps maxSlippage=" + state.maxSlippageBps + "bps" },
+          { tag: "[optimizer]", cls: "tag-p", text: state.inputToken + "->" + state.outputToken + " $" + state.amountUsd + " | active=" + active.effectiveSlippageBps.toFixed(2) + "bps (direct=" + plan.direct.effectiveSlippageBps.toFixed(2) + "bps)" }
+        ];
+
+        if (!active.withinSlippageGuard) {
+          steps.push({
+            tag: "[blocked]",
+            cls: "tag-w",
+            text: "Policy guard rejected execution: " + active.effectiveSlippageBps.toFixed(2) + " bps > ceiling " + state.maxSlippageBps + " bps. Switch to 3-Hop Split or reduce size."
+          });
+        } else {
+          steps.push(
+            { tag: "[estimate]", cls: "tag", text: "tier=" + (state.amountUsd >= 5000 ? "pro" : "standard") + " feeBps=50 trmWallets=" + trm.screenedWallets + " requiredSol=" + trm.totalSol },
+            { tag: "[balance]", cls: "tag", text: "wallet balance verified >= " + trm.totalLamports + " lamports" },
+            { tag: "[phase-1]", cls: "tag-p", text: "Signed keeperFundingTx (v0) -> broadcast -> POST /confirm-broadcast (funding_confirmed)" },
+            { tag: "[phase-2]", cls: "tag-p", text: "Signed routeInitTxs[0.." + (active.legs.length - 1) + "] (ephemeral co-sig preserved) -> orchestratorInitTx (legacy) -> sessionInitTxs" },
+            { tag: "[confirm]", cls: "tag", text: "POST /confirm-broadcast final payload accepted (Idempotency-Key verified)" },
+            { tag: "[status]", cls: "tag", text: "transfer completed | hops=" + state.hops + "/" + state.hops + " | estimatedOutput=$" + active.estimatedOutputUsd.toFixed(2) }
+          );
+        }
+
+        steps.forEach(function (step, idx) {
+          setTimeout(function () {
+            const div = document.createElement("div");
+            div.className = "trace-line";
+            div.innerHTML = '<span class="' + step.cls + '">' + escapeHtml(step.tag) + "</span> " + escapeHtml(step.text);
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+          }, idx * 140);
+        });
+      }
+
+      document.getElementById("inputToken").addEventListener("change", function (e) {
+        const next = e.target.value;
+        if (next === state.outputToken) {
+          state.outputToken = state.inputToken;
+          document.getElementById("outputToken").value = state.outputToken;
+        }
+        state.inputToken = next;
+        render();
+      });
+
+      document.getElementById("outputToken").addEventListener("change", function (e) {
+        const next = e.target.value;
+        if (next === state.inputToken) {
+          state.inputToken = state.outputToken;
+          document.getElementById("inputToken").value = state.inputToken;
+        }
+        state.outputToken = next;
+        render();
+      });
+
+      document.getElementById("swapTokensBtn").addEventListener("click", function () {
+        const prevIn = state.inputToken;
+        state.inputToken = state.outputToken;
+        state.outputToken = prevIn;
+        document.getElementById("inputToken").value = state.inputToken;
+        document.getElementById("outputToken").value = state.outputToken;
+        render();
+      });
+
+      document.getElementById("amountUsd").addEventListener("input", function (e) {
+        state.amountUsd = Number(e.target.value);
+        document.querySelectorAll(".chip").forEach(function (c) {
+          c.classList.toggle("active", Number(c.getAttribute("data-amt")) === state.amountUsd);
+        });
+        render();
+      });
+
+      document.querySelectorAll(".chip").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.amountUsd = Number(btn.getAttribute("data-amt"));
+          document.getElementById("amountUsd").value = String(state.amountUsd);
+          document.querySelectorAll(".chip").forEach(function (c) { c.classList.remove("active"); });
+          btn.classList.add("active");
+          render();
+        });
+      });
+
+      document.querySelectorAll("#strategyGroup .seg-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.strategy = btn.getAttribute("data-strategy");
+          document.querySelectorAll("#strategyGroup .seg-btn").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          render();
+        });
+      });
+
+      document.querySelectorAll("#networkGroup .seg-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.network = btn.getAttribute("data-network");
+          document.querySelectorAll("#networkGroup .seg-btn").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          render();
+        });
+      });
+
+      document.getElementById("hopsSlider").addEventListener("input", function (e) {
+        state.hops = Number(e.target.value);
+        render();
+      });
+
+      document.getElementById("slippageSlider").addEventListener("input", function (e) {
+        state.maxSlippageBps = Number(e.target.value);
+        render();
+      });
+
+      document.querySelectorAll("#durationGroup .seg-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.durationHours = Number(btn.getAttribute("data-hours"));
+          document.querySelectorAll("#durationGroup .seg-btn").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          render();
+        });
+      });
+
+      document.querySelectorAll("#destGroup .seg-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.destPreset = Number(btn.getAttribute("data-dest"));
+          document.querySelectorAll("#destGroup .seg-btn").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          render();
+        });
+      });
+
+      document.querySelectorAll("#mcpTabs .tab-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.activeTool = btn.getAttribute("data-tool");
+          document.querySelectorAll("#mcpTabs .tab-btn").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          render();
+        });
+      });
+
+      document.getElementById("copyJsonBtn").addEventListener("click", function () {
+        const text = document.getElementById("mcpPreview").textContent || "";
+        const btn = document.getElementById("copyJsonBtn");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            btn.textContent = "Copied!";
+            setTimeout(function () { btn.textContent = "Copy MCP JSON"; }, 1200);
+          });
+        }
+      });
+
+      document.getElementById("simBtn").addEventListener("click", runExecutionSimulation);
+
+      document.getElementById("resetBtn").addEventListener("click", function () {
+        state.inputToken = "BONK";
+        state.outputToken = "mSOL";
+        state.amountUsd = 3500;
+        state.strategy = "split_3hop";
+        state.network = "devnet";
+        state.hops = 4;
+        state.maxSlippageBps = 100;
+        state.durationHours = 0.5;
+        state.destPreset = 1;
+        state.activeTool = "MULTIHOPPER_PLAN_OPTIMAL_ROUTE";
+
+        document.getElementById("inputToken").value = state.inputToken;
+        document.getElementById("outputToken").value = state.outputToken;
+        document.getElementById("amountUsd").value = String(state.amountUsd);
+        document.getElementById("hopsSlider").value = String(state.hops);
+        document.getElementById("slippageSlider").value = String(state.maxSlippageBps);
+
+        document.querySelectorAll(".chip").forEach(function (c) {
+          c.classList.toggle("active", Number(c.getAttribute("data-amt")) === 3500);
+        });
+        document.querySelectorAll("#strategyGroup .seg-btn").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-strategy") === "split_3hop");
+        });
+        document.querySelectorAll("#networkGroup .seg-btn").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-network") === "devnet");
+        });
+        document.querySelectorAll("#durationGroup .seg-btn").forEach(function (b) {
+          b.classList.toggle("active", Number(b.getAttribute("data-hours")) === 0.5);
+        });
+        document.querySelectorAll("#destGroup .seg-btn").forEach(function (b) {
+          b.classList.toggle("active", Number(b.getAttribute("data-dest")) === 1);
+        });
+        document.querySelectorAll("#mcpTabs .tab-btn").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-tool") === "MULTIHOPPER_PLAN_OPTIMAL_ROUTE");
+        });
+
+        document.getElementById("traceBox").innerHTML =
+          '<div class="trace-line"><span class="tag">[ready]</span> Click "Simulate 2-Phase Broadcast" to preview deterministic guard checks, keeperFundingTx confirmation, and routeInit sequencing.</div>';
+        render();
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
