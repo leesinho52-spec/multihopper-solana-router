@@ -1,0 +1,27 @@
+{
+  "name": "solguard-devnet-mcp",
+  "version": "1.1.0",
+  "type": "module",
+  "description": "Fail-closed Solana Devnet v0 transaction pre-flight, live rent-drift auditor, and agent-mandate MCP server compatible with solana-agent-kit v2",
+  "license": "MIT",
+  "author": "Lee Sinho",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/leesinho52-spec/multihopper-solana-router.git"
+  },
+  "main": "src/index.mjs",
+  "types": "src/index.d.ts",
+  "bin": {
+    "solguard-mcp": "src/mcp_server.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/solguard.test.mjs test/x402_mandate_gate.test.mjs",
+    "receipt": "node scripts/capture_devnet_receipt.mjs",
+    "mcp": "node src/mcp_server.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@solana/web3.js": "^1.99.0",
+    "zod": "^3.25.76"
+  }
+}
