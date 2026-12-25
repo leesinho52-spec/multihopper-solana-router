@@ -1,0 +1,87 @@
+export interface AgentMandatePolicy {
+  network: "devnet" | "mainnet" | "testnet";
+  allowMainnet: boolean;
+  maxAmountUsd: number;
+  maxSlippageBps: number;
+  maxPriorityFeeMicroLamports: number;
+  maxComputeUnits: number;
+  maxBlockhashAgeSlots: number;
+  forbidCircularSelfTransfer: boolean;
+  allowOverrideFromPromptText: boolean;
+}
+
+export interface MandateViolation {
+  code: string;
+  message: string;
+}
+
+export interface MandateEvaluationResult {
+  decision: "PASS" | "BLOCK";
+  passed: boolean;
+  violationCount: number;
+  violations: MandateViolation[];
+  policy: AgentMandatePolicy;
+}
+
+export interface RentDriftAudit {
+  dataBytes: number;
+  liveRentLamports: number;
+  legacyBaselineLamports: number;
+  deltaLamports: number;
+  driftPct: number;
+  overquoteMultiple: number;
+  liveRentSol: number;
+  legacyRentSol: number;
+  liveRentUsd: number;
+  legacyRentUsd: number;
+  solPriceUsd: number;
+  status: "RENT_DRIFT_DETECTED" | "ALIGNED";
+}
+
+export interface SolGuardAction {
+  name: string;
+  similes: string[];
+  description: string;
+  examples: unknown[];
+  schema: unknown;
+  handler: (agent: Record<string, unknown>, rawInput: Record<string, unknown>) => Promise<Record<string, unknown>>;
+}
+
+export declare const DEFAULT_DEVNET_RPC: string;
+export declare const LEGACY_SPL_ACCOUNT_RENT_LAMPORTS: number;
+export declare const SPL_TOKEN_ACCOUNT_BYTES: number;
+export declare const LAMPORTS_PER_SOL: number;
+export declare const DEFAULT_AGENT_MANDATE: Readonly<AgentMandatePolicy>;
+export declare function assertValidSolanaKey(value: string, fieldName: string): unknown;
+export declare function auditRentDrift(liveRentLamports: number, dataBytes?: number, solPriceUsd?: number): RentDriftAudit;
+export declare function evaluateAgentMandate(request: Record<string, unknown>, policyOverrides?: Partial<AgentMandatePolicy>): MandateEvaluationResult;
+export declare function runLiveDevnetPreflight(options?: Record<string, unknown>): Promise<Record<string, unknown>>;
+export declare const solguardDevnetPreflightAction: SolGuardAction;
+export declare const solguardValidateMandateAction: SolGuardAction;
+export declare const solguardAuditRentDriftAction: SolGuardAction;
+export declare const solguardCompareRouteSafetyAction: SolGuardAction;
+export declare const solguardVerifyX402PaymentAction: SolGuardAction;
+export declare function verifyX402PaymentIntent(
+  input: string | Record<string, unknown>,
+  policyOverrides?: Record<string, unknown>,
+  runtimeContext?: Record<string, unknown>,
+): Record<string, unknown>;
+export declare function verifyX402ReceiptHash(receipt: Record<string, unknown>): {
+  valid: boolean;
+  expectedHash: string | null;
+  actualHash: string | null;
+};
+export declare function parseX402PaymentRequired(input: unknown): {
+  ok: boolean;
+  requirement?: Record<string, unknown>;
+  x402Version?: number;
+  error?: string;
+};
+export declare const SolGuardPlugin: {
+  name: string;
+  methods: Record<string, (agent: Record<string, unknown>, input: Record<string, unknown>) => Promise<Record<string, unknown>>>;
+  actions: SolGuardAction[];
+  initialize: () => void;
+};
+export declare function createSolGuardMcpServer(agentContext?: Record<string, unknown>): unknown;
+export declare function startSolGuardMcpServer(agentContext?: Record<string, unknown>): Promise<unknown>;
