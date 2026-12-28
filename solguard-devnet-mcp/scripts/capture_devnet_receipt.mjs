@@ -1,10 +1,16 @@
+import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { Keypair } from "@solana/web3.js";
-import { runLiveDevnetPreflight, solguardCompareRouteSafetyAction } from "../src/index.mjs";
+import {
+  InMemoryReplayStore,
+  createX402HttpMiddleware,
+  runLiveDevnetPreflight,
+  solguardCompareRouteSafetyAction,
+} from "../src/index.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MCP_SERVER_PATH = path.resolve(__dirname, "..", "src", "mcp_server.mjs");
@@ -87,6 +93,49 @@ async function main() {
     });
     const x402AtkJson = JSON.parse(x402Atk.content[0].text);
     mcpProbe.x402BlockedCode = x402AtkJson.violations?.[0]?.code ?? null;
+
+    // Live HTTP 402 Resource Server + Replay + Conformance Probe
+    const replayStore = new InMemoryReplayStore();
+    const middleware = createX402HttpMiddleware(
+      { payTo: payToKey, asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", amount: "750000", replayStore },
+      async (_req, ctx) => ({ ok: true, receiptHash: ctx.receipt.receiptHash }),
+    );
+    const httpSrv = http.createServer((req, res) => { middleware(req, res); });
+    await new Promise((resolve) => httpSrv.listen(0, "127.0.0.1", resolve));
+    const srvUrl = `http://127.0.0.1:${httpSrv.address().port}/api/route-quote`;
+    try {
+      const probeRes = await client.callTool({
+        name: "SOLGUARD_PROBE_X402_ENDPOINT",
+        arguments: { url: srvUrl, runMalformedProbe: true },
+      });
+      const probeJson = JSON.parse(probeRes.content[0].text);
+      const validHeader = Buffer.from(JSON.stringify({
+        x402Version: 2,
+        payer: payerKey,
+        accepts: [{
+          scheme: "exact",
+          network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+          amount: "750000",
+          asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+          assetDecimals: 6,
+          payTo: payToKey,
+          maxTimeoutSeconds: 120,
+          paymentNonce: "live-probe-nonce-01",
+        }],
+      }), "utf8").toString("base64");
+      const paid1 = await fetch(srvUrl, { headers: { "PAYMENT-SIGNATURE": validHeader } });
+      const replay2 = await fetch(srvUrl, { headers: { "PAYMENT-SIGNATURE": validHeader } });
+      mcpProbe.http402Conformance = {
+        endpoint: srvUrl,
+        passedCount: probeJson.passedCount,
+        totalChecks: probeJson.totalChecks,
+        probeHash: probeJson.probeHash,
+        paidStatus: paid1.status,
+        replayStatus: replay2.status,
+      };
+    } finally {
+      await new Promise((resolve) => httpSrv.close(resolve));
+    }
   } finally {
     await client.close();
   }
