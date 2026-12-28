@@ -1,0 +1,20 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.leesinho52-spec/solguard-devnet-mcp",
+  "description": "Fail-closed Solana Devnet v0 pre-flight, live SPL rent-drift auditor, and HTTP 402 (x402) agent payment firewall MCP server.",
+  "repository": {
+    "url": "https://github.com/leesinho52-spec/multihopper-solana-router",
+    "source": "github"
+  },
+  "version": "1.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "solguard-devnet-mcp",
+      "version": "1.2.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

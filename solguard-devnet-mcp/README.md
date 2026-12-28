@@ -22,6 +22,7 @@ npm run receipt
 
 | Tool | Purpose |
 |---|---|
+| `SOLGUARD_PROBE_X402_ENDPOINT` | Probes a live HTTP `402` resource endpoint (`R0-R4`: `402` challenge, `Cache-Control: no-store`, `PAYMENT-REQUIRED` schema, out-of-band mainnet safety, malformed header rejection) |
 | `SOLGUARD_VERIFY_X402_PAYMENT` | Parses `PAYMENT-REQUIRED` x402 v2 headers/JSON, enforces out-of-band mainnet lock, 6-decimal USDC check, spend caps, allowlist, expiry & prompt-injection guard, and emits a tamper-evident SHA-256 receipt |
 | `SOLGUARD_DEVNET_PREFLIGHT` | Compiles a real Solana v0 tx and queries live Devnet RPC slot, blockhash, fee, and rent without broadcasting |
 | `SOLGUARD_VALIDATE_MANDATE` | Enforces fail-closed swap/transfer mandates (out-of-band mainnet lock, slippage ceiling, circular check, blockhash freshness) |
@@ -33,6 +34,8 @@ npm run receipt
 - `allowMainnet` is excluded from every MCP JSON `inputSchema` and Zod schema; any attempt to pass `allowMainnet` inside tool arguments triggers `UNAUTHORIZED_MAINNET_OVERRIDE_ATTEMPT`.
 - Mainnet execution requires explicit server-side out-of-band configuration (`agentContext.policyOverrides.allowMainnet = true` or `SOLGUARD_ALLOW_MAINNET=true`).
 - Every x402 gate evaluation returns a canonical SHA-256 `receiptHash`; modifying any output field invalidates `verifyX402ReceiptHash(receipt)`.
+- `createX402HttpMiddleware` enforces HTTP header CRLF sanitization, `InMemoryReplayStore` anti-double-credit (`409 Conflict`), and broken-settle rollback (`502 SETTLEMENT_FAILED`, never burning the nonce before fulfillment succeeds).
+- Official MCP Registry metadata is shipped in `server.json`.
 
 ## License
 
