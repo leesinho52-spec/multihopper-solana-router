@@ -2,6 +2,7 @@ import { z } from "zod";
 import { runLiveDevnetPreflight } from "./devnet_preflight.mjs";
 import { auditRentDrift, evaluateAgentMandate } from "./mandate_guard.mjs";
 import { verifyX402PaymentIntent } from "./x402_mandate_gate.mjs";
+import { probeX402HttpEndpoint } from "./x402_http_guard.mjs";
 
 const devnetPreflightSchema = z.object({
   computeUnits: z.number().int().min(10_000).max(400_000).default(200_000),
@@ -58,6 +59,13 @@ const verifyX402PaymentSchema = z.object({
   validBeforeEpochSec: z.number().optional(),
   maxTimeoutSeconds: z.number().int().optional(),
   priorSessionSpendUsd: z.number().min(0).default(0),
+});
+
+// SECURITY: allowMainnet is NEVER exposed in probeX402EndpointSchema.
+const probeX402EndpointSchema = z.object({
+  url: z.string().url(),
+  timeoutMs: z.number().int().min(500).max(15_000).default(8_000),
+  runMalformedProbe: z.boolean().default(true),
 });
 
 /**
@@ -276,6 +284,32 @@ export const solguardVerifyX402PaymentAction = {
   },
 };
 
+export const solguardProbeX402EndpointAction = {
+  name: "SOLGUARD_PROBE_X402_ENDPOINT",
+  similes: ["probe http 402 endpoint", "audit x402 resource server conformance", "check 402 cache-control and header"],
+  description:
+    "Send an unpaid-safe HTTP 402 conformance probe (R0-R4) against a live URL to verify 402 status, Cache-Control: no-store, PAYMENT-REQUIRED schema, out-of-band mainnet safety, and malformed header rejection.",
+  examples: [
+    [
+      {
+        input: { url: "http://127.0.0.1:4020/api/route-quote", runMalformedProbe: true },
+        output: { conformancePassed: true, passedCount: 5, totalChecks: 5 },
+        explanation: "Audits a live x402 resource endpoint without spending funds.",
+      },
+    ],
+  ],
+  schema: probeX402EndpointSchema,
+  handler: async (agent, rawInput) => {
+    const input = probeX402EndpointSchema.parse(rawInput);
+    const outOfBandPolicy = resolveOutOfBandPolicy(agent);
+    return await probeX402HttpEndpoint(input.url, {
+      policyOverrides: outOfBandPolicy,
+      timeoutMs: input.timeoutMs,
+      runMalformedProbe: input.runMalformedProbe,
+    });
+  },
+};
+
 /**
  * Drop-in `solana-agent-kit` v2 Plugin interface (`name`, `methods`, `actions`, `initialize`).
  */
@@ -287,6 +321,7 @@ export const SolGuardPlugin = {
     solguardAuditRentDrift: (agent, input) => solguardAuditRentDriftAction.handler(agent, input),
     solguardCompareRouteSafety: (agent, input) => solguardCompareRouteSafetyAction.handler(agent, input),
     solguardVerifyX402Payment: (agent, input) => solguardVerifyX402PaymentAction.handler(agent, input),
+    solguardProbeX402Endpoint: (agent, input) => solguardProbeX402EndpointAction.handler(agent, input),
   },
   actions: [
     solguardDevnetPreflightAction,
@@ -294,6 +329,7 @@ export const SolGuardPlugin = {
     solguardAuditRentDriftAction,
     solguardCompareRouteSafetyAction,
     solguardVerifyX402PaymentAction,
+    solguardProbeX402EndpointAction,
   ],
   initialize: () => {},
 };

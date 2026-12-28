@@ -61,6 +61,25 @@ export declare const solguardValidateMandateAction: SolGuardAction;
 export declare const solguardAuditRentDriftAction: SolGuardAction;
 export declare const solguardCompareRouteSafetyAction: SolGuardAction;
 export declare const solguardVerifyX402PaymentAction: SolGuardAction;
+export declare const solguardProbeX402EndpointAction: SolGuardAction;
+export declare class InMemoryReplayStore {
+  constructor(ttlMs?: number);
+  hasSettled(key: string, nowMs?: number): boolean;
+  markSettled(key: string, nowMs?: number): void;
+  size(nowMs?: number): number;
+}
+export declare function sanitizeX402HeaderValue(rawValue: unknown, headerName?: string): {
+  ok: boolean;
+  value?: string;
+  code?: string;
+  error?: string;
+};
+export declare function buildX402ChallengeEnvelope(options: Record<string, unknown>): Record<string, unknown>;
+export declare function createX402HttpMiddleware(
+  config: Record<string, unknown>,
+  handler: (req: unknown, ctx: Record<string, unknown>) => Promise<unknown> | unknown,
+): (req: unknown, res: unknown) => Promise<void>;
+export declare function probeX402HttpEndpoint(url: string, options?: Record<string, unknown>): Promise<Record<string, unknown>>;
 export declare function verifyX402PaymentIntent(
   input: string | Record<string, unknown>,
   policyOverrides?: Record<string, unknown>,
