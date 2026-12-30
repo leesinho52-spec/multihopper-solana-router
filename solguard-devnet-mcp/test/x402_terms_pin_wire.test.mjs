@@ -212,8 +212,8 @@ test("47. Live HTTP Spend-Clearance Oracle (/health & /clear) enforces 200 ALLOW
   }
 });
 
-test("48. SolGuardPlugin exposes 8 actions and LIVE stdio MCP SOLGUARD_VERIFY_X402_CLEARANCE enforces terms pin & hides allowMainnet", async () => {
-  assert.equal(SolGuardPlugin.actions.length, 8);
+test("48. SolGuardPlugin exposes 9 actions and LIVE stdio MCP SOLGUARD_VERIFY_X402_CLEARANCE enforces terms pin & hides allowMainnet", async () => {
+  assert.equal(SolGuardPlugin.actions.length, 9);
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [MCP_SERVER_PATH],

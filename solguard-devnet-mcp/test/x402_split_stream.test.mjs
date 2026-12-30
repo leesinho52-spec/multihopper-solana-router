@@ -206,7 +206,7 @@ test("39. LIVE stdio MCP SOLGUARD_VERIFY_X402_SPLIT_OR_STREAM hides allowMainnet
   try {
     await client.connect(transport);
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 7);
+    assert.equal(tools.length, 9);
     const tool = tools.find((t) => t.name === "SOLGUARD_VERIFY_X402_SPLIT_OR_STREAM");
     assert.ok(tool, "SOLGUARD_VERIFY_X402_SPLIT_OR_STREAM must be registered");
     assert.equal("allowMainnet" in (tool.inputSchema?.properties || {}), false);
