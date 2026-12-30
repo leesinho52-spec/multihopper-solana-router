@@ -6,12 +6,12 @@
     "url": "https://github.com/leesinho52-spec/multihopper-solana-router",
     "source": "github"
   },
-  "version": "1.4.0",
+  "version": "1.5.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "solguard-devnet-mcp",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "transport": {
         "type": "stdio"
       }
