@@ -8,7 +8,7 @@ import { SolGuardPlugin } from "./solana_agent_kit_plugin.mjs";
 export function createSolGuardMcpServer(agentContext = {}) {
   const server = new McpServer({
     name: "solguard-devnet-mcp",
-    version: "1.4.0",
+    version: "1.5.0",
   });
 
   for (const action of SolGuardPlugin.actions) {

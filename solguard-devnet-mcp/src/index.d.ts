@@ -142,6 +142,11 @@ export declare function parseX402PaymentRequired(input: unknown): {
   x402Version?: number;
   error?: string;
 };
+export declare function auditSvmRoleSeparation(input?: Record<string, unknown>, policyOverrides?: Record<string, unknown>): Record<string, unknown>;
+export declare function normalizeAndAuditPaidRouteScope(input?: Record<string, unknown>): Record<string, unknown>;
+export declare function scanPaySemSourceDefects(sourceCode: string): Record<string, unknown>;
+export declare function auditPostQuantumWireReadiness(input?: Record<string, unknown>): Record<string, unknown>;
+export declare function runFullRoleAndPqAudit(input?: Record<string, unknown>, policyOverrides?: Record<string, unknown>): Record<string, unknown>;
 export declare const SolGuardPlugin: {
   name: string;
   methods: Record<string, (agent: Record<string, unknown>, input: Record<string, unknown>) => Promise<Record<string, unknown>>>;

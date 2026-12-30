@@ -12,6 +12,7 @@ import {
   InMemoryTermsPinStore,
   verifyX402Clearance,
 } from "./x402_terms_pin_wire_guard.mjs";
+import { runFullRoleAndPqAudit } from "./x402_role_pq_auditor.mjs";
 
 const DEFAULT_PLUGIN_STREAM_STORE = new InMemoryStreamBudgetStore();
 const DEFAULT_PLUGIN_TERMS_STORE = new InMemoryTermsPinStore();
@@ -131,6 +132,26 @@ const verifyX402ClearanceSchema = z.object({
   validBeforeEpochSec: z.number().optional(),
   maxTimeoutSeconds: z.number().int().optional(),
   priorSessionSpendUsd: z.number().min(0).default(0),
+});
+
+// SECURITY: allowMainnet is NEVER exposed in auditX402RoleAndPqSchema.
+const auditX402RoleAndPqSchema = z.object({
+  network: z.string().default("solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"),
+  feePayer: z.string().optional(),
+  economicPayer: z.string().optional(),
+  payTo: z.string().optional(),
+  transferDestination: z.string().optional(),
+  claimedPayer: z.string().optional(),
+  requiredAmountAtomic: z.union([z.string(), z.number()]).optional(),
+  settledAmountAtomic: z.union([z.string(), z.number()]).optional(),
+  requestPath: z.string().optional(),
+  protectedPrefix: z.string().optional(),
+  sourceSnippet: z.string().optional(),
+  pqScheme: z.enum(["ed25519", "falcon-512", "ml-dsa-44", "slh-dsa-128s"]).optional(),
+  baseMessageBytes: z.number().int().positive().optional(),
+  signatureCount: z.number().int().positive().optional(),
+  hasRecoveryRegistryKey: z.boolean().optional(),
+  allowExtendedSimdMtu: z.boolean().optional(),
 });
 
 /**
@@ -475,6 +496,45 @@ export const solguardVerifyX402ClearanceAction = {
   },
 };
 
+export const solguardAuditX402RoleAndPqAction = {
+  name: "SOLGUARD_AUDIT_X402_ROLE_AND_PQ",
+  similes: ["audit x402 feepayer role confusion", "scan paysem 9 defect classes", "check solana post-quantum wire mtu"],
+  description:
+    "Audit Solana x402 3-way role separation (feePayer vs economicPayer vs payTo), D5 paid-route segment boundary, PaySem 9-class static defects (arXiv:2612.36511), and Solana Post-Quantum (Falcon-512 / ML-DSA-44) wire MTU readiness.",
+  examples: [
+    [
+      {
+        input: {
+          network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+          feePayer: "11111111111111111111111111111111",
+          economicPayer: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          payTo: "So11111111111111111111111111111111111111112",
+          requiredAmountAtomic: "500000",
+          settledAmountAtomic: "500000",
+          requestPath: "/api/paid/quote",
+          protectedPrefix: "/api/paid",
+          pqScheme: "falcon-512",
+        },
+        output: { decision: "PASS", passed: true },
+        explanation: "Verifies 3-way SVM role separation, strict D5 boundary, and Falcon-512 MTU headroom.",
+      },
+    ],
+  ],
+  schema: auditX402RoleAndPqSchema,
+  handler: async (agent, rawInput) => {
+    const input = auditX402RoleAndPqSchema.parse(rawInput || {});
+    const outOfBandPolicy = resolveOutOfBandPolicy(agent);
+    const smuggledMainnet =
+      rawInput &&
+      typeof rawInput === "object" &&
+      (rawInput.allowMainnet === true ||
+        String(rawInput.allowMainnet ?? "").trim().toLowerCase() === "true" ||
+        rawInput.allowMainnet === 1);
+    const payload = smuggledMainnet ? { ...input, allowMainnet: true } : input;
+    return runFullRoleAndPqAudit(payload, outOfBandPolicy);
+  },
+};
+
 /**
  * Drop-in `solana-agent-kit` v2 Plugin interface (`name`, `methods`, `actions`, `initialize`).
  */
@@ -489,6 +549,7 @@ export const SolGuardPlugin = {
     solguardProbeX402Endpoint: (agent, input) => solguardProbeX402EndpointAction.handler(agent, input),
     solguardVerifyX402SplitOrStream: (agent, input) => solguardVerifyX402SplitOrStreamAction.handler(agent, input),
     solguardVerifyX402Clearance: (agent, input) => solguardVerifyX402ClearanceAction.handler(agent, input),
+    solguardAuditX402RoleAndPq: (agent, input) => solguardAuditX402RoleAndPqAction.handler(agent, input),
   },
   actions: [
     solguardDevnetPreflightAction,
@@ -499,6 +560,7 @@ export const SolGuardPlugin = {
     solguardProbeX402EndpointAction,
     solguardVerifyX402SplitOrStreamAction,
     solguardVerifyX402ClearanceAction,
+    solguardAuditX402RoleAndPqAction,
   ],
   initialize: () => {},
 };
