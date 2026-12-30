@@ -3,6 +3,13 @@ import { runLiveDevnetPreflight } from "./devnet_preflight.mjs";
 import { auditRentDrift, evaluateAgentMandate } from "./mandate_guard.mjs";
 import { verifyX402PaymentIntent } from "./x402_mandate_gate.mjs";
 import { probeX402HttpEndpoint } from "./x402_http_guard.mjs";
+import {
+  InMemoryStreamBudgetStore,
+  verifyX402MeteredStream,
+  verifyX402SplitPayouts,
+} from "./x402_split_stream_guard.mjs";
+
+const DEFAULT_PLUGIN_STREAM_STORE = new InMemoryStreamBudgetStore();
 
 const devnetPreflightSchema = z.object({
   computeUnits: z.number().int().min(10_000).max(400_000).default(200_000),
@@ -66,6 +73,36 @@ const probeX402EndpointSchema = z.object({
   url: z.string().url(),
   timeoutMs: z.number().int().min(500).max(15_000).default(8_000),
   runMalformedProbe: z.boolean().default(true),
+});
+
+// SECURITY: allowMainnet is NEVER exposed in verifyX402SplitOrStreamSchema.
+const verifyX402SplitOrStreamSchema = z.object({
+  mode: z.enum(["split", "stream"]).default("split"),
+  network: z.string().default("solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"),
+  payer: z.string().optional(),
+  payTo: z.string().optional(),
+  asset: z.string().optional(),
+  amount: z.union([z.string(), z.number()]).optional(),
+  assetDecimals: z.number().int().min(0).max(18).default(6),
+  unitPriceUsd: z.number().positive().default(1),
+  resource: z.string().optional(),
+  description: z.string().optional(),
+  memo: z.string().optional(),
+  splits: z.array(z.object({
+    payTo: z.string().optional(),
+    recipient: z.string().optional(),
+    amount: z.union([z.string(), z.number()]).optional(),
+    amountAtomic: z.union([z.string(), z.number()]).optional(),
+    label: z.string().optional(),
+    memo: z.string().optional(),
+  })).optional(),
+  streamId: z.string().optional(),
+  chunkIndex: z.number().int().optional(),
+  lastChunkIndex: z.number().int().optional(),
+  chunkDurationSec: z.number().int().optional(),
+  priorStreamSpendUsd: z.number().min(0).optional(),
+  streamExpiresAtEpochSec: z.number().optional(),
+  priorSessionSpendUsd: z.number().min(0).default(0),
 });
 
 /**
@@ -310,6 +347,62 @@ export const solguardProbeX402EndpointAction = {
   },
 };
 
+export const solguardVerifyX402SplitOrStreamAction = {
+  name: "SOLGUARD_VERIFY_X402_SPLIT_OR_STREAM",
+  similes: ["verify x402 split payouts", "audit x402 metered stream chunk", "block shadow split wallet"],
+  description:
+    "Fail-closed guard for x402 exact split payouts (BigInt atomic reconciliation + allowlist on all secondary split recipients) and metered streaming chunks (monotonic sequence lock, rate ceiling, cumulative stream cap), returning a SHA-256 receipt.",
+  examples: [
+    [
+      {
+        input: {
+          mode: "split",
+          network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+          payer: "11111111111111111111111111111111",
+          payTo: "So11111111111111111111111111111111111111112",
+          asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+          amount: "5000000",
+          splits: [{ payTo: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", amount: "1000000" }],
+        },
+        output: { decision: "PASS", exactTotalMatch: true, primaryShareBps: 8000 },
+        explanation: "Reconciles $5 USDC split payment with 80% primary remainder and allowlist check.",
+      },
+    ],
+  ],
+  schema: verifyX402SplitOrStreamSchema,
+  handler: async (agent, rawInput) => {
+    const input = verifyX402SplitOrStreamSchema.parse(rawInput || {});
+    const outOfBandPolicy = resolveOutOfBandPolicy(agent);
+    const smuggledMainnet =
+      rawInput &&
+      typeof rawInput === "object" &&
+      (rawInput.allowMainnet === true ||
+        String(rawInput.allowMainnet ?? "").trim().toLowerCase() === "true" ||
+        rawInput.allowMainnet === 1 ||
+        (Array.isArray(rawInput.splits) &&
+          rawInput.splits.some(
+            (s) =>
+              s &&
+              typeof s === "object" &&
+              (s.allowMainnet === true || String(s.allowMainnet ?? "").trim().toLowerCase() === "true" || s.allowMainnet === 1),
+          )));
+    const payload = smuggledMainnet ? { ...input, allowMainnet: true } : input;
+    const streamStore =
+      agent && typeof agent === "object" && agent.streamStore instanceof InMemoryStreamBudgetStore
+        ? agent.streamStore
+        : DEFAULT_PLUGIN_STREAM_STORE;
+    const ctx = {
+      priorSessionSpendUsd: input.priorSessionSpendUsd,
+      smuggledMainnet,
+      streamStore,
+    };
+    if (input.mode === "stream") {
+      return verifyX402MeteredStream(payload, outOfBandPolicy, ctx);
+    }
+    return verifyX402SplitPayouts(payload, outOfBandPolicy, ctx);
+  },
+};
+
 /**
  * Drop-in `solana-agent-kit` v2 Plugin interface (`name`, `methods`, `actions`, `initialize`).
  */
@@ -322,6 +415,7 @@ export const SolGuardPlugin = {
     solguardCompareRouteSafety: (agent, input) => solguardCompareRouteSafetyAction.handler(agent, input),
     solguardVerifyX402Payment: (agent, input) => solguardVerifyX402PaymentAction.handler(agent, input),
     solguardProbeX402Endpoint: (agent, input) => solguardProbeX402EndpointAction.handler(agent, input),
+    solguardVerifyX402SplitOrStream: (agent, input) => solguardVerifyX402SplitOrStreamAction.handler(agent, input),
   },
   actions: [
     solguardDevnetPreflightAction,
@@ -330,6 +424,7 @@ export const SolGuardPlugin = {
     solguardCompareRouteSafetyAction,
     solguardVerifyX402PaymentAction,
     solguardProbeX402EndpointAction,
+    solguardVerifyX402SplitOrStreamAction,
   ],
   initialize: () => {},
 };

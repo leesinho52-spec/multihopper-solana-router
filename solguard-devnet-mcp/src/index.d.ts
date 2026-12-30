@@ -62,6 +62,27 @@ export declare const solguardAuditRentDriftAction: SolGuardAction;
 export declare const solguardCompareRouteSafetyAction: SolGuardAction;
 export declare const solguardVerifyX402PaymentAction: SolGuardAction;
 export declare const solguardProbeX402EndpointAction: SolGuardAction;
+export declare const solguardVerifyX402SplitOrStreamAction: SolGuardAction;
+export declare const DEFAULT_SPLIT_STREAM_POLICY: Readonly<Record<string, unknown>>;
+export declare class InMemoryStreamBudgetStore {
+  getState(streamId: string): Record<string, unknown> | null;
+  recordChunk(streamId: string, entry: { chunkIndex: number; amountUsd: number; expiresAtEpochSec?: number | null }): Record<string, unknown>;
+}
+export declare function verifyX402SplitPayouts(
+  input: Record<string, unknown>,
+  policyOverrides?: Record<string, unknown>,
+  runtimeContext?: Record<string, unknown>,
+): Record<string, unknown>;
+export declare function verifyX402MeteredStream(
+  input: Record<string, unknown>,
+  policyOverrides?: Record<string, unknown>,
+  runtimeContext?: Record<string, unknown>,
+): Record<string, unknown>;
+export declare function verifyX402SplitStreamReceiptHash(receipt: Record<string, unknown>): {
+  valid: boolean;
+  expectedHash: string | null;
+  actualHash: string | null;
+};
 export declare class InMemoryReplayStore {
   constructor(ttlMs?: number);
   hasSettled(key: string, nowMs?: number): boolean;
