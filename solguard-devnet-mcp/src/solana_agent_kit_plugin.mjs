@@ -8,8 +8,13 @@ import {
   verifyX402MeteredStream,
   verifyX402SplitPayouts,
 } from "./x402_split_stream_guard.mjs";
+import {
+  InMemoryTermsPinStore,
+  verifyX402Clearance,
+} from "./x402_terms_pin_wire_guard.mjs";
 
 const DEFAULT_PLUGIN_STREAM_STORE = new InMemoryStreamBudgetStore();
+const DEFAULT_PLUGIN_TERMS_STORE = new InMemoryTermsPinStore();
 
 const devnetPreflightSchema = z.object({
   computeUnits: z.number().int().min(10_000).max(400_000).default(200_000),
@@ -102,6 +107,29 @@ const verifyX402SplitOrStreamSchema = z.object({
   chunkDurationSec: z.number().int().optional(),
   priorStreamSpendUsd: z.number().min(0).optional(),
   streamExpiresAtEpochSec: z.number().optional(),
+  priorSessionSpendUsd: z.number().min(0).default(0),
+});
+
+// SECURITY: allowMainnet is NEVER exposed in verifyX402ClearanceSchema.
+const verifyX402ClearanceSchema = z.object({
+  paymentRequiredHeader: z.string().optional(),
+  scheme: z.string().default("exact"),
+  network: z.string().default("solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"),
+  payer: z.string().optional(),
+  payTo: z.string().optional(),
+  asset: z.string().optional(),
+  amount: z.union([z.string(), z.number()]).optional(),
+  quotedAmountAtomic: z.union([z.string(), z.number()]).optional(),
+  assetDecimals: z.number().int().min(0).max(18).default(6),
+  unitPriceUsd: z.number().positive().default(1),
+  requestBinding: z.string().optional(),
+  resource: z.string().optional(),
+  description: z.string().optional(),
+  memo: z.string().optional(),
+  wireTxBase64: z.string().optional(),
+  requireSignedWireSignatures: z.boolean().default(false),
+  validBeforeEpochSec: z.number().optional(),
+  maxTimeoutSeconds: z.number().int().optional(),
   priorSessionSpendUsd: z.number().min(0).default(0),
 });
 
@@ -403,6 +431,50 @@ export const solguardVerifyX402SplitOrStreamAction = {
   },
 };
 
+export const solguardVerifyX402ClearanceAction = {
+  name: "SOLGUARD_VERIFY_X402_CLEARANCE",
+  similes: ["verify x402 terms pinning", "audit solana wire signatures", "spend clearance oracle"],
+  description:
+    "Pre-sign spend-clearance oracle combining x402 mandate checks, second-402 terms pinning against price/recipient drift, overpayment caps, and Solana wire signature-slot integrity, returning a SHA-256 clearance receipt.",
+  examples: [
+    [
+      {
+        input: {
+          requestBinding: "POST:https://api.devnet.example/shield-pay",
+          network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+          payer: "11111111111111111111111111111111",
+          payTo: "So11111111111111111111111111111111111111112",
+          asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+          amount: "500000",
+        },
+        output: { decision: "ALLOW", pinStatus: "PINNED_NEW" },
+        explanation: "Pins initial Devnet x402 terms and verifies wire signature integrity before spend.",
+      },
+    ],
+  ],
+  schema: verifyX402ClearanceSchema,
+  handler: async (agent, rawInput) => {
+    const input = verifyX402ClearanceSchema.parse(rawInput || {});
+    const outOfBandPolicy = resolveOutOfBandPolicy(agent);
+    const smuggledMainnet =
+      rawInput &&
+      typeof rawInput === "object" &&
+      (rawInput.allowMainnet === true ||
+        String(rawInput.allowMainnet ?? "").trim().toLowerCase() === "true" ||
+        rawInput.allowMainnet === 1);
+    const payload = smuggledMainnet ? { ...input, allowMainnet: true } : input;
+    const termsStore =
+      agent && typeof agent === "object" && agent.termsStore instanceof InMemoryTermsPinStore
+        ? agent.termsStore
+        : DEFAULT_PLUGIN_TERMS_STORE;
+    return verifyX402Clearance(payload, outOfBandPolicy, {
+      priorSessionSpendUsd: input.priorSessionSpendUsd,
+      smuggledMainnet,
+      termsStore,
+    });
+  },
+};
+
 /**
  * Drop-in `solana-agent-kit` v2 Plugin interface (`name`, `methods`, `actions`, `initialize`).
  */
@@ -416,6 +488,7 @@ export const SolGuardPlugin = {
     solguardVerifyX402Payment: (agent, input) => solguardVerifyX402PaymentAction.handler(agent, input),
     solguardProbeX402Endpoint: (agent, input) => solguardProbeX402EndpointAction.handler(agent, input),
     solguardVerifyX402SplitOrStream: (agent, input) => solguardVerifyX402SplitOrStreamAction.handler(agent, input),
+    solguardVerifyX402Clearance: (agent, input) => solguardVerifyX402ClearanceAction.handler(agent, input),
   },
   actions: [
     solguardDevnetPreflightAction,
@@ -425,6 +498,7 @@ export const SolGuardPlugin = {
     solguardVerifyX402PaymentAction,
     solguardProbeX402EndpointAction,
     solguardVerifyX402SplitOrStreamAction,
+    solguardVerifyX402ClearanceAction,
   ],
   initialize: () => {},
 };

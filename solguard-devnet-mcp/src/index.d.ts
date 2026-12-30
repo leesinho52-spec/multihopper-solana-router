@@ -63,6 +63,31 @@ export declare const solguardCompareRouteSafetyAction: SolGuardAction;
 export declare const solguardVerifyX402PaymentAction: SolGuardAction;
 export declare const solguardProbeX402EndpointAction: SolGuardAction;
 export declare const solguardVerifyX402SplitOrStreamAction: SolGuardAction;
+export declare const solguardVerifyX402ClearanceAction: SolGuardAction;
+export declare const SOLANA_MAX_WIRE_BYTES: number;
+export declare const DEFAULT_CLEARANCE_POLICY: Readonly<Record<string, unknown>>;
+export declare class InMemoryTermsPinStore {
+  getPin(requestBinding: string): Record<string, unknown> | null;
+  pinTerms(requestBinding: string, terms: Record<string, unknown>): Record<string, unknown> | null;
+  touchClearance(requestBinding: string): Record<string, unknown> | null;
+}
+export declare function inspectSolanaWireSignatures(
+  wireTxBase64: string,
+  options?: { requireNonZeroSignatures?: boolean; maxAllowedSignatures?: number },
+): Record<string, unknown>;
+export declare function verifyX402Clearance(
+  input: string | Record<string, unknown>,
+  policyOverrides?: Record<string, unknown>,
+  runtimeContext?: Record<string, unknown>,
+): Record<string, unknown>;
+export declare function verifyClearanceReceiptHash(receipt: Record<string, unknown>): {
+  valid: boolean;
+  expectedHash: string | null;
+  actualHash: string | null;
+};
+export declare function createSpendClearanceOracleHandler(
+  config?: Record<string, unknown>,
+): (req: unknown, res: unknown) => Promise<void>;
 export declare const DEFAULT_SPLIT_STREAM_POLICY: Readonly<Record<string, unknown>>;
 export declare class InMemoryStreamBudgetStore {
   getState(streamId: string): Record<string, unknown> | null;
