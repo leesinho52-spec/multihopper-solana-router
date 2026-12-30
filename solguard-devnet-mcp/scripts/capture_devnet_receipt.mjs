@@ -7,6 +7,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { Keypair } from "@solana/web3.js";
 import {
   InMemoryReplayStore,
+  createSpendClearanceOracleHandler,
   createX402HttpMiddleware,
   runLiveDevnetPreflight,
   solguardCompareRouteSafetyAction,
@@ -177,6 +178,50 @@ async function main() {
       streamReplayDecision: streamReplayJson.decision,
       streamReplayCode: streamReplayJson.violations?.[0]?.code ?? null,
     };
+
+    // Live Spend-Clearance Oracle + Second-402 Terms Pinning Probe
+    const clearanceHandler = createSpendClearanceOracleHandler();
+    const clearanceSrv = http.createServer((req, res) => { clearanceHandler(req, res); });
+    await new Promise((resolve) => clearanceSrv.listen(0, "127.0.0.1", resolve));
+    const clearanceUrl = `http://127.0.0.1:${clearanceSrv.address().port}/clear`;
+    try {
+      const c1 = await fetch(clearanceUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          requestBinding: "POST:https://api.devnet.example/shield-pay",
+          network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+          payer: payerKey,
+          payTo: payToKey,
+          asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+          amount: "600000",
+        }),
+      });
+      const c1Json = await c1.json();
+      const c2Drift = await fetch(clearanceUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          requestBinding: "POST:https://api.devnet.example/shield-pay",
+          network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+          payer: payerKey,
+          payTo: payToKey,
+          asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+          amount: "1800000",
+        }),
+      });
+      const c2Json = await c2Drift.json();
+      mcpProbe.clearanceOracle = {
+        endpoint: clearanceUrl,
+        allowStatus: c1.status,
+        allowPinStatus: c1Json.pinStatus,
+        allowReceiptHash: c1Json.receiptHash,
+        driftStatus: c2Drift.status,
+        driftCode: c2Json.violations?.[0]?.code ?? null,
+      };
+    } finally {
+      await new Promise((resolve) => clearanceSrv.close(resolve));
+    }
   } finally {
     await client.close();
   }
