@@ -136,6 +136,47 @@ async function main() {
     } finally {
       await new Promise((resolve) => httpSrv.close(resolve));
     }
+
+    const feePartnerKey = Keypair.generate().publicKey.toBase58();
+    const splitRes = await client.callTool({
+      name: "SOLGUARD_VERIFY_X402_SPLIT_OR_STREAM",
+      arguments: {
+        mode: "split",
+        network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        payer: payerKey,
+        payTo: payToKey,
+        asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        amount: "5000000",
+        assetDecimals: 6,
+        splits: [{ payTo: feePartnerKey, amount: "1000000", label: "protocol-fee" }],
+      },
+    });
+    const splitJson = JSON.parse(splitRes.content[0].text);
+    const streamReplayRes = await client.callTool({
+      name: "SOLGUARD_VERIFY_X402_SPLIT_OR_STREAM",
+      arguments: {
+        mode: "stream",
+        streamId: "live-probe-stream-01",
+        chunkIndex: 1,
+        lastChunkIndex: 1,
+        chunkDurationSec: 30,
+        network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        payer: payerKey,
+        payTo: payToKey,
+        asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        amount: "900000",
+        assetDecimals: 6,
+      },
+    });
+    const streamReplayJson = JSON.parse(streamReplayRes.content[0].text);
+    mcpProbe.splitStreamGuard = {
+      splitDecision: splitJson.decision,
+      exactTotalMatch: splitJson.exactTotalMatch,
+      primaryShareBps: splitJson.primaryShareBps,
+      splitReceiptHash: splitJson.receiptHash,
+      streamReplayDecision: streamReplayJson.decision,
+      streamReplayCode: streamReplayJson.violations?.[0]?.code ?? null,
+    };
   } finally {
     await client.close();
   }
