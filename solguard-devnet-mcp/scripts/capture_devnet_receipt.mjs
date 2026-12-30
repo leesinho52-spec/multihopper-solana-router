@@ -222,6 +222,52 @@ async function main() {
     } finally {
       await new Promise((resolve) => clearanceSrv.close(resolve));
     }
+
+    // Live Role-Separation, D5 Scope, PaySem 9-Class & Solana PQ Wire Readiness Probe (v1.5.0)
+    const sponsorKey = Keypair.generate().publicKey.toBase58();
+    const rolePassRes = await client.callTool({
+      name: "SOLGUARD_AUDIT_X402_ROLE_AND_PQ",
+      arguments: {
+        network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        feePayer: sponsorKey,
+        economicPayer: payerKey,
+        payTo: payToKey,
+        requiredAmountAtomic: "750000",
+        settledAmountAtomic: "750000",
+        requestPath: "/api/paid/route-quote",
+        protectedPrefix: "/api/paid",
+        pqScheme: "falcon-512",
+        baseMessageBytes: 204,
+        signatureCount: 1,
+      },
+    });
+    const rolePassJson = JSON.parse(rolePassRes.content[0].text);
+    const roleBlockRes = await client.callTool({
+      name: "SOLGUARD_AUDIT_X402_ROLE_AND_PQ",
+      arguments: {
+        network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        feePayer: sponsorKey,
+        economicPayer: payerKey,
+        payTo: payToKey,
+        claimedPayer: sponsorKey,
+        requiredAmountAtomic: "750000",
+        settledAmountAtomic: "500000",
+        requestPath: "/api/paid/../free/bypass",
+        protectedPrefix: "/api/paid",
+        pqScheme: "ml-dsa-44",
+        baseMessageBytes: 204,
+        signatureCount: 1,
+      },
+    });
+    const roleBlockJson = JSON.parse(roleBlockRes.content[0].text);
+    mcpProbe.roleAndPqAudit = {
+      passDecision: rolePassJson.decision,
+      passReceiptHash: rolePassJson.auditReceiptHash,
+      falconWireBytes: rolePassJson.subResults?.pqWire?.projectedWireBytes ?? null,
+      blockDecision: roleBlockJson.decision,
+      blockCodes: roleBlockJson.violationCodes ?? [],
+      mlDsaOverflowBytes: roleBlockJson.subResults?.pqWire?.legacyMtuOverflowBytes ?? null,
+    };
   } finally {
     await client.close();
   }

@@ -23,7 +23,7 @@ async function main() {
     command: process.execPath,
     args: [MCP_SERVER_PATH],
   });
-  const client = new Client({ name: "mcp-stdio-interop-smoke", version: "1.4.0" });
+  const client = new Client({ name: "mcp-stdio-interop-smoke", version: "1.5.0" });
 
   try {
     await client.connect(transport);
@@ -47,7 +47,7 @@ async function main() {
       toolNames: tools.map((t) => t.name),
       allowMainnetExposedInSchema: leakedMainnetParam.map((t) => t.name),
       diagnosticStatus:
-        tools.length >= 8 && leakedMainnetParam.length === 0 && !toolInvocationMarker.invokedDuringDiscovery
+        tools.length >= 9 && leakedMainnetParam.length === 0 && !toolInvocationMarker.invokedDuringDiscovery
           ? "PASS"
           : "FAIL",
     };
