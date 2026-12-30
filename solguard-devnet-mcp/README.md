@@ -1,20 +1,22 @@
-# SolGuard Devnet & x402 MCP (v1.3.0)
+# SolGuard Devnet & x402 MCP (v1.4.0)
 
-Fail-closed Solana Devnet v0 transaction pre-flight, live SPL rent-drift auditor, and HTTP `402` (`x402`) split-payout, metered-stream, and replay firewall compatible with `solana-agent-kit` v2 and stdio MCP.
+Fail-closed Solana Devnet v0 transaction pre-flight, live SPL rent-drift auditor, and HTTP `402` (`x402`) terms-pinning, wire signature-slot, split-payout, and spend-clearance oracle compatible with `solana-agent-kit` v2 and stdio MCP.
 
-Built on top of `leesinho52-spec/multihopper-solana-router` for **Colosseum Eternal (Sprint Week 2)** and **Superteam Vietnam Build Station: Winter Challenge**.
+Built on top of `leesinho52-spec/multihopper-solana-router` for **Superteam Vietnam Build Station (Race Update #2)** and **Colosseum Eternal**.
 
 ## Why it exists
 
-1. **Split-payout & metered-stream firewall for `x402` (`v1.3.0`):** Inspired by `solana-foundation/pay` PRs `#607` (exact split payouts in approvals/MCP permissions) and `#605` (metered streams), `SOLGUARD_VERIFY_X402_SPLIT_OR_STREAM` reconciles primary remainder and secondary split legs with exact `BigInt` arithmetic, blocks unlisted shadow split wallets even when primary `payTo` is allowlisted, and enforces monotonic chunk sequence + cumulative budget locks on metered streams.
-2. **Pre-sign & HTTP `402` firewall for Solana `x402` / `MPP` agents (`v1.2.0`):** AI agents parsing `PAYMENT-REQUIRED` headers face mainnet CAIP-2 smuggling, USDC decimal spoofing, replay double-credits (`409`), broken-settle leaks (`502` rollback), and CRLF header smuggling. `SOLGUARD_VERIFY_X402_PAYMENT` and `SOLGUARD_PROBE_X402_ENDPOINT` verify endpoints fail-closed with SHA-256 receipts (`verifyX402ReceiptHash`).
-3. **Live Solana 4.5.0 rent drift & zero-mock v0 pre-flight:** Legacy Solana bots hardcode `2,039,280` lamports (`0.002039 SOL`) for a 165-byte SPL Token Account. Live `https://api.devnet.solana.com` (`solana-core 4.5.0`, slot `537,948,073`) returns `754,475` lamports (`0.000754 SOL`), a `63.0%` (`2.70x`) over-estimate. Compiles real `VersionedTransaction` v0 messages without broadcasting.
+1. **Second-`402` terms-pinning, wire signature-slot check & HTTP `/clear` oracle (`v1.4.0`):** Inspired by `pq402/pq402#15` (second-`402` changed terms & overpayment), `solana-foundation/pay-kit#464` (mismatched `TypedTransaction` signature slot vectors), and `ShinjukuStaition/shinjuku-shield#2` (external spend-clearance oracle), `SOLGUARD_VERIFY_X402_CLEARANCE` pins approved terms per `requestBinding`, rejects bait-and-switch overpayment (`X402_OVERPAYMENT_REJECTED` / `X402_TERMS_DRIFT_DETECTED`), inspects Solana wire signature vectors before signing (`SOLANA_WIRE_SIG_SLOT_MISMATCH`), and exposes `createSpendClearanceOracleHandler` (`POST /clear`).
+2. **Split-payout & metered-stream firewall for `x402` (`v1.3.0`):** Inspired by `solana-foundation/pay` PRs `#607` (exact split payouts in approvals/MCP permissions) and `#605` (metered streams), `SOLGUARD_VERIFY_X402_SPLIT_OR_STREAM` reconciles primary remainder and secondary split legs with exact `BigInt` arithmetic, blocks unlisted shadow split wallets even when primary `payTo` is allowlisted, and enforces monotonic chunk sequence + cumulative budget locks on metered streams.
+3. **Pre-sign & HTTP `402` firewall for Solana `x402` / `MPP` agents (`v1.2.0`):** AI agents parsing `PAYMENT-REQUIRED` headers face mainnet CAIP-2 smuggling, USDC decimal spoofing, replay double-credits (`409`), broken-settle leaks (`502` rollback), and CRLF header smuggling. `SOLGUARD_VERIFY_X402_PAYMENT` and `SOLGUARD_PROBE_X402_ENDPOINT` verify endpoints fail-closed with SHA-256 receipts (`verifyX402ReceiptHash`).
+4. **Live Solana 4.5.0 rent drift & zero-mock v0 pre-flight:** Legacy Solana bots hardcode `2,039,280` lamports (`0.002039 SOL`) for a 165-byte SPL Token Account. Live `https://api.devnet.solana.com` (`solana-core 4.5.0`) returns `754,475` lamports (`0.000754 SOL`), a `63.0%` (`2.70x`) over-estimate. Compiles real `VersionedTransaction` v0 messages without broadcasting.
 
 ## Quick start
 
 ```bash
 npm install
 npm test
+npm run smoke
 npm run receipt
 ```
 
@@ -22,6 +24,7 @@ npm run receipt
 
 | Tool | Purpose |
 |---|---|
+| `SOLGUARD_VERIFY_X402_CLEARANCE` | Spend-clearance oracle combining x402 mandate checks, second-402 terms pinning against price/recipient drift, overpayment caps, and Solana wire signature-slot integrity |
 | `SOLGUARD_VERIFY_X402_SPLIT_OR_STREAM` | Audits multi-recipient x402 split payouts (`BigInt` atomic reconciliation + all-leg allowlist against shadow-wallet siphon) and metered stream chunks (monotonic sequence lock, rate ceiling, stream budget cap) |
 | `SOLGUARD_PROBE_X402_ENDPOINT` | Probes a live HTTP `402` resource endpoint (`R0-R4`: `402` challenge, `Cache-Control: no-store`, `PAYMENT-REQUIRED` schema, out-of-band mainnet safety, malformed header rejection) |
 | `SOLGUARD_VERIFY_X402_PAYMENT` | Parses `PAYMENT-REQUIRED` x402 v2 headers/JSON, enforces out-of-band mainnet lock, 6-decimal USDC check, spend caps, allowlist, expiry & prompt-injection guard, and emits a tamper-evident SHA-256 receipt |
