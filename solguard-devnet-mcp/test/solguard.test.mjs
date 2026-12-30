@@ -163,9 +163,9 @@ test("9. Rent-drift auditor flags 63.0% / 2.70x overquote vs legacy 2,039,280 la
   assert.equal(audit.overquoteMultiple, 2.7);
 });
 
-test("10. solana-agent-kit v2 Plugin contract exposes 7 Actions with Zod schemas and no allowMainnet input", () => {
+test("10. solana-agent-kit v2 Plugin contract exposes 8 Actions with Zod schemas and no allowMainnet input", () => {
   assert.equal(SolGuardPlugin.name, "solguard-devnet");
-  assert.equal(SolGuardPlugin.actions.length, 7);
+  assert.equal(SolGuardPlugin.actions.length, 8);
   for (const act of SolGuardPlugin.actions) {
     assert.ok(typeof act.name === "string" && act.name.startsWith("SOLGUARD_"));
     assert.ok(Array.isArray(act.similes) && act.similes.length >= 2);
@@ -257,6 +257,7 @@ test("14. LIVE stdio MCP Client <-> Server E2E blocks allowMainnet=true smugglin
       "SOLGUARD_DEVNET_PREFLIGHT",
       "SOLGUARD_PROBE_X402_ENDPOINT",
       "SOLGUARD_VALIDATE_MANDATE",
+      "SOLGUARD_VERIFY_X402_CLEARANCE",
       "SOLGUARD_VERIFY_X402_PAYMENT",
       "SOLGUARD_VERIFY_X402_SPLIT_OR_STREAM",
     ]);
